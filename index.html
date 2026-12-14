@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Monitor de Servidores</title>
+<style>
+  html, body {
+    margin: 0; padding: 0;
+    background: #0d1117;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+  }
+  
+  /* Contenedor de la barra superior */
+  .header-bar {
+    position: relative;
+    background: #161b22;
+    border-bottom: 2px solid #30363d;
+    height: 95px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Quitamos el fondo rojo agresivo del header para mantener la estética limpia */
+  .header-bar.down { background: #161b22; }
+
+  /* Contenedor central del título y la leyenda */
+  .center-title-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #titulo {
+    font-size: 46px;
+    font-weight: bold;
+    text-align: center;
+    line-height: 1.1;
+  }
+
+  #subtitulo-down {
+    font-size: 20px;
+    font-weight: bold;
+    color: #ff073a;
+    margin-top: 4px;
+    letter-spacing: 2px;
+    text-shadow: 0 0 8px rgba(255, 7, 58, 0.4);
+    display: none;
+  }
+
+  /* Contenedor de la esquina izquierda (Contador + Reloj) */
+  .left-corner {
+    position: absolute;
+    left: 24px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* Contenedor de la esquina derecha (Contador + Botón) */
+  .right-corner {
+    position: absolute;
+    right: 24px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  #reloj-contenedor {
+    font-size: 14px;
+    color: #8b949e;
+    font-weight: normal;
+  }
+
+  .status-indicator {
+    font-size: 16px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-indicator::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  #online-counter { color: #39ff14; }
+  #online-counter::before {
+    background-color: #39ff14;
+    box-shadow: 0 0 8px #39ff14;
+  }
+
+  #offline-counter { color: #ff073a; }
+  #offline-counter::before {
+    background-color: #ff073a;
+    box-shadow: 0 0 8px #ff073a;
+  }
+
+  .btn-ver {
+    background: #21262d;
+    color: #c9d1d9;
+    border: 1px solid #30363d;
+    padding: 3px 12px;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+  .btn-ver:hover {
+    background: #ff073a;
+    color: #ffffff;
+    border-color: #ff073a;
+  }
+
+  .modal-caidos {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    background: rgba(13, 17, 23, 0.98);
+    z-index: 9999;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 40px;
+  }
+  .modal-caidos h2 {
+    font-size: 40px;
+    color: #ff073a;
+    margin-bottom: 30px;
+    text-shadow: 0 0 10px rgba(255, 7, 58, 0.3);
+  }
+  .lista-ips {
+    list-style: none;
+    padding: 0; margin: 0;
+    text-align: center;
+    max-height: 60vh;
+    overflow-y: auto;
+    width: 100%;
+    max-width: 600px;
+  }
+  .lista-ips li {
+    font-size: 48px;
+    font-weight: bold;
+    color: #ff073a;
+    padding: 15px;
+    border: 2px solid #ff073a;
+    border-radius: 8px;
+    margin-bottom: 15px;
+    background: rgba(255, 7, 58, 0.05);
+    box-shadow: 0 0 15px rgba(255, 7, 58, 0.1);
+  }
+  .no-caidos {
+    font-size: 32px;
+    color: #39ff14;
+    font-weight: bold;
+  }
+  .btn-volver {
+    margin-top: 40px;
+    background: #21262d;
+    color: #ffffff;
+    border: 1px solid #30363d;
+    padding: 12px 30px;
+    font-size: 18px;
+    font-weight: bold;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn-volver:hover { background: #30363d; }
+
+  #grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 16px;
+    padding: 16px;
+    height: calc(100vh - 95px);
+    box-sizing: border-box;
+  }
+  .panel {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 12px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.3s;
+  }
+  .panel.panel-down {
+    border-color: #ff073a;
+  }
+  .panel h3 {
+    margin: 0 0 6px 0;
+    font-size: 22px;
+    font-weight: normal;
+    color: #8b949e;
+  }
+  .panel.panel-down h3 { color: #ff6b6b; }
+  .panel-body { position: relative; flex: 1; }
+</style>
+</head>
+<body>
+
+  <div id="headerContainer" class="header-bar">
+    <div class="left-corner">
+      <div id="online-counter" class="status-indicator">SERVERS ONLINE (0)</div>
+      <div id="reloj-contenedor">--/--/---- --:--:--</div>
+    </div>
+    <div class="center-title-container">
+      <div id="titulo">Cargando...</div>
+      <div id="subtitulo-down">DOWN</div>
+    </div>
+    <div class="right-corner">
+      <div id="offline-counter" class="status-indicator">SERVERS OFFLINE (0)</div>
+      <button class="btn-ver" id="btnVerCaidos">VER</button>
+    </div>
+  </div>
+
+  <div id="modalCaidos" class="modal-caidos">
+    <h2>SERVIDORES FUERA DE LÍNEA</h2>
+    <ul id="listaIpsCaidas" class="lista-ips"></ul>
+    <button class="btn-volver" id="btnVolver">VOLVER AL PANEL</button>
+  </div>
+
+  <div id="grid">
+    <div class="panel" id="pCpu"><h3>CPU (%)</h3><div class="panel-body"><canvas id="chartCpu"></canvas></div></div>
+    <div class="panel" id="pRam"><h3>Memoria RAM (%)</h3><div class="panel-body"><canvas id="chartRam"></canvas></div></div>
+    <div class="panel" id="pDisco"><h3>Uso de disco (%)</h3><div class="panel-body"><canvas id="chartDisco"></canvas></div></div>
+    <div class="panel" id="pCarga"><h3>Carga de disco (MB/s)</h3><div class="panel-body"><canvas id="chartCarga"></canvas></div></div>
+  </div>
+
+<script>
+(function (global, factory) {
+  global.Chart = factory();
+})(this, (function () { 'use strict';
+  class Chart {
+    constructor(item, config) {
+      this.id = Math.random(); this.ctx = item.getContext('2d'); this.config = config;
+      this.data = config.data || {};
+      this.isDown = false; // Flag para rastrear si el gráfico debe renderizarse en rojo
+    }
+    update() { this.draw(); }
+    draw() {
+      const ctx = this.ctx; const w = this.ctx.canvas.width; const h = this.ctx.canvas.height;
+      const isCarga = this.ctx.canvas.id === 'chartCarga';
+      ctx.clearRect(0, 0, w, h);
+      
+      if(!this.data.datasets || !this.data.datasets[0] || !this.data.datasets[0].data.length) return;
+      const d = this.data.datasets[0].data;
+      const maxVal = isCarga ? Math.max(...d, 10) : 100;
+
+      // --- CUADRÍCULA ---
+      ctx.save();
+      ctx.strokeStyle = '#21262d';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#484f58';
+      ctx.font = '10px Arial';
+      for (let i = 10; i <= 100; i += 10) {
+        const pct = i / 100;
+        const gridY = h - (pct * h);
+        ctx.beginPath(); ctx.moveTo(0, gridY); ctx.lineTo(w, gridY); ctx.stroke();
+        if (!isCarga) ctx.fillText(i + '%', 5, gridY - 2);
+      }
+      ctx.restore();
+
+      // --- DIBUJAR LÍNEA ---
+      ctx.save();
+      ctx.beginPath();
+      
+      // Si el servidor está caído, forzamos la línea a Rojo Neón fosforescente
+      ctx.strokeStyle = this.isDown ? "#ff073a" : (this.data.datasets[0].borderColor || '#58a6ff');
+      ctx.lineWidth = 3;
+      
+      const stepX = w / (Math.max(d.length - 1, 1));
+      for(let i=0; i<d.length; i++) {
+        let val = d[i]; if(!isCarga && val > 100) val = 100;
+        const x = i * stepX;
+        const y = h - (val * (h / maxVal));
+        if(i===0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      
+      ctx.lineTo(w, h); ctx.lineTo(0, h);
+      ctx.fillStyle = this.isDown ? "rgba(255, 7, 58, 0.08)" : (this.data.datasets[0].backgroundColor || 'rgba(0,0,0,0)');
+      ctx.fill();
+      ctx.restore();
+
+      // --- TEXTO GRANDE CON SUFIJO ---
+      ctx.save();
+      ctx.fillStyle = this.isDown ? '#ff6b6b' : '#ffffff';
+      ctx.font = 'bold 24px Arial';
+      ctx.textAlign = 'right';
+      const ultimoValor = Number(d[d.length - 1]).toFixed(1);
+      const sufijo = isCarga ? ' MB/s' : '%';
+      ctx.fillText(ultimoValor + sufijo, w - 15, 30);
+      ctx.restore();
+    }
+  }
+  return Chart;
+}));
+</script>
+
+<script>
+(function () {
+  "use strict";
+
+  var HISTORY_LENGTH = 12;
+  var historiales = {}; 
+
+  function historialDe(instance) {
+    if (!historiales[instance]) {
+      historiales[instance] = { labels: [], cpu: [], ram: [], disco: [], carga: [] };
+    }
+    return historiales[instance];
+  }
+
+  function empujar(historial, valor) {
+    historial.push(valor);
+    if (historial.length > HISTORY_LENGTH) historial.shift();
+  }
+
+  function crearChart(canvasId, color) {
+    var canvas = document.getElementById(canvasId);
+    canvas.width = canvas.parentElement.clientWidth;
+    canvas.height = canvas.parentElement.clientHeight;
+    
+    return new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [{
+          data: [],
+          borderColor: color,
+          backgroundColor: color + "15",
+          borderWidth: 3
+        }]
+      }
+    });
+  }
+
+  var chartCpu = crearChart("chartCpu", "#58a6ff");
+  var chartRam = crearChart("chartRam", "#3fb950");
+  var chartDisco = crearChart("chartDisco", "#d29922");
+  var chartCarga = crearChart("chartCarga", "#f85149");
+
+  var servidores = [];
+  var indiceActual = 0;
+  var rotationMs = 5000;
+
+  function actualizarReloj() {
+    var ahora = new Date();
+    var opcionesFecha = { year: 'numeric', month: '2-digit', day: '2-digit' };
+    var opcionesHora = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+    var fechaStr = ahora.toLocaleDateString('es-MX', opcionesFecha);
+    var horaStr = ahora.toLocaleTimeString('es-MX', opcionesHora);
+    document.getElementById("reloj-contenedor").textContent = fechaStr + "  " + horaStr;
+  }
+
+  function actualizarGraficasCon(servidor) {
+    var h = historialDe(servidor.instance);
+    var estaCaido = servidor.up === false;
+
+    // Solo añadimos nuevos puntos de tiempo en la línea si el servidor está Online.
+    // Si está caído, congelamos el historial y no empujamos nuevos valores duplicados.
+    if (!estaCaido) {
+      var etiqueta = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      empujar(h.labels, etiqueta);
+      empujar(h.cpu, servidor.cpu_pct);
+      empujar(h.ram, servidor.ram_pct);
+      empujar(h.disco, servidor.disco_pct);
+      empujar(h.carga, servidor.disco_carga_bps != null ? servidor.disco_carga_bps / (1024 * 1024) : null);
+    }
+
+    // Cambiar flag de color de las gráficas
+    chartCpu.isDown = estaCaido;
+    chartRam.isDown = estaCaido;
+    chartDisco.isDown = estaCaido;
+    chartCarga.isDown = estaCaido;
+
+    chartCpu.data.labels = h.labels;
+    chartCpu.data.datasets[0].data = h.cpu;
+    chartCpu.update(); 
+
+    chartRam.data.labels = h.labels;
+    chartRam.data.datasets[0].data = h.ram;
+    chartRam.update();
+
+    chartDisco.data.labels = h.labels;
+    chartDisco.data.datasets[0].data = h.disco;
+    chartDisco.update();
+
+    chartCarga.data.labels = h.labels;
+    chartCarga.data.datasets[0].data = h.carga;
+    chartCarga.update();
+
+    // Actualizar elementos HTML principales
+    var titulo = document.getElementById("titulo");
+    var subtituloDown = document.getElementById("subtitulo-down");
+    
+    titulo.textContent = servidor.name;
+
+    // Control de bordes de paneles y leyenda "DOWN"
+    var paneles = ["pCpu", "pRam", "pDisco", "pCarga"];
+    if (estaCaido) {
+      titulo.style.color = "#ff6b6b";
+      subtituloDown.style.display = "block";
+      paneles.forEach(function(id) { document.getElementById(id).classList.add("panel-down"); });
+    } else {
+      titulo.style.color = "#ffffff";
+      subtituloDown.style.display = "none";
+      paneles.forEach(function(id) { document.getElementById(id).classList.remove("panel-down"); });
+    }
+  }
+
+  function mostrarSiguienteServidor() {
+    if (servidores.length === 0) return;
+    indiceActual = (indiceActual + 1) % servidores.length;
+    actualizarGraficasCon(servidores[indiceActual]);
+  }
+
+  function refrescarDatos() {
+    fetch("/api/status")
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        servidores = data;
+        
+        var onlineCount = 0;
+        var offlineCount = 0;
+        for (var i = 0; i < servidores.length; i++) {
+          if (servidores[i].up) onlineCount++; else offlineCount++;
+        }
+        
+        document.getElementById("online-counter").textContent = "SERVERS ONLINE (" + onlineCount + ")";
+        document.getElementById("offline-counter").textContent = "SERVERS OFFLINE (" + offlineCount + ")";
+
+        if (servidores.length > 0 && indiceActual < servidores.length) {
+          actualizarGraficasCon(servidores[indiceActual]);
+        }
+      })
+      .catch(function (err) {
+        console.warn("Error consultando /api/status:", err);
+      });
+  }
+
+  var modal = document.getElementById("modalCaidos");
+  var listaIps = document.getElementById("listaIpsCaidas");
+
+  document.getElementById("btnVerCaidos").addEventListener("click", function() {
+    listaIps.innerHTML = "";
+    var caidos = servidores.filter(function(s) { return s.up === false; });
+
+    if (caidos.length === 0) {
+      var li = document.createElement("div");
+      li.className = "no-caidos";
+      li.textContent = "✓ TODOS LOS SERVIDORES OPERANDO NORMALMENTE";
+      listaIps.appendChild(li);
+    } else {
+      caidos.forEach(function(s) {
+        var li = document.createElement("li");
+        li.textContent = s.name;
+        listaIps.appendChild(li);
+      });
+    }
+    modal.style.display = "flex";
+  });
+
+  document.getElementById("btnVolver").addEventListener("click", function() { modal.style.display = "none"; });
+
+  fetch("/api/config")
+    .then(function (r) { return r.json(); })
+    .then(function (cfg) {
+      rotationMs = (cfg.rotation_seconds || 5) * 1000;
+      iniciar();
+    })
+    .catch(function () { iniciar(); }); 
+
+  function iniciar() {
+    refrescarDatos();                          
+    actualizarReloj();
+    setInterval(actualizarReloj, 1000);        
+    setInterval(refrescarDatos, 10000);        
+    setInterval(mostrarSiguienteServidor, rotationMs); 
+    setTimeout(function () { location.reload(); }, 6 * 60 * 60 * 1000);
+  }
+})();
+</script>
+</body>
+</html>
